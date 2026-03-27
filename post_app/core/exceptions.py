@@ -10,6 +10,8 @@ class ErrorCode(Enum):
 
     VALIDATION_ERROR = "VALIDATION_ERROR"
     INTERNAL_SERVER_ERROR = "INTERNAL_SERVER_ERROR"
+    TASK_NOT_FOUND = "TASK_NOT_FOUND"
+    COMMENT_NOT_FOUND = "COMMENT_NOT_FOUND"
 
 
 class AppException(HTTPException):
@@ -50,4 +52,24 @@ class UserAlreadyExistsException(AppException):
             message=f"Пользователь с {field} '{value}' уже существует",
             field=field,
             details={field: value}
+        )
+
+
+class TaskNotFoundException(AppException):
+    def __init__(self, task_id: int):
+        super().__init__(
+            status_code=404,
+            error_code=ErrorCode.TASK_NOT_FOUND,
+            message=f"Задача с идентификатором {task_id} не найдена",
+            details={"task_id": task_id},
+        )
+
+
+class CommentNotFoundException(AppException):
+    def __init__(self, comment_id: int):
+        super().__init__(
+            status_code=404,
+            error_code=ErrorCode.COMMENT_NOT_FOUND,
+            message=f"Комментарий с идентификатором {comment_id} не найден",
+            details={"comment_id": comment_id},
         )

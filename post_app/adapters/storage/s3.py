@@ -1,8 +1,10 @@
+from io import BytesIO
+
 from botocore.exceptions import ClientError, BotoCoreError
 from fastapi import HTTPException
 
 from adapters.storage.base import StorageAdapter
-import boto3
+import aioboto3
 
 
 class S3StorageAdapter(StorageAdapter):
@@ -12,27 +14,26 @@ class S3StorageAdapter(StorageAdapter):
         url: str,
         access_key: str,
         secret_key: str,
-        region: str
+        region: str,
     ):
         self.bucket = bucket
         self.url = url
-        self.client = boto3.client(
-            "s3",
-            endpoint_url=url,
+        self.session = aioboto3.Session(
             aws_access_key_id=access_key,
             aws_secret_access_key=secret_key,
-            region_name=region
+            region_name=region,
         )
 
-    def upload(self, content: bytes, key: str, content_type: str) -> str:
+    async def upload(self, content: bytes, key: str, content_type: str) -> str:
         try:
-            self.client.put_object(
-                Bucket=self.bucket,
-                Key=key,
-                Body=content,
-                ContentType=content_type
-            )
+            async with self.session.client("s3", endpoint_url=self.url) as client:
+                await client.upload_fileobj(
+                    BytesIO(content),
+                    self.bucket,
+                    key,
+                    ExtraArgs={"ContentType": content_type},
+                )
         except (ClientError, BotoCoreError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
-        return f"http://localhost:9000/{self.bucket}/{key}"
+        return f"{self.url}/{self.bucket}/{key}"

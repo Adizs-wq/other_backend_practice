@@ -1,5 +1,6 @@
 from fastapi import Depends
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import EmailStr
 
 
@@ -10,24 +11,26 @@ from models import User
 
 
 class UserRepository:
-    def __init__(self, db: Session = Depends(get_db)):
+    def __init__(self, db: AsyncSession = Depends(get_db)):
         self.db = db
 
-    def create(self, new_user: UserRegistrationSchema):
+    async def create(self, new_user: UserRegistrationSchema):
         user_dict = new_user.model_dump()
         user_dict["hashed_password"] = hash_password(new_user.password)
         user_dict.pop("password")
         db_user = User(**user_dict)
 
         self.db.add(db_user)
-        self.db.commit()
-        self.db.refresh(db_user)
+        await self.db.commit()
+        await self.db.refresh(db_user)
 
         return db_user
 
-    def get_by_email(self, email: str | EmailStr):
-        return self.db.query(User).filter(User.email == email).first()
+    async def get_by_email(self, email: str | EmailStr):
+        result = await self.db.execute(select(User).where(User.email == email))
+        return result.scalar_one_or_none()
 
 
-    def get_by_username(self, username: str):
-        return self.db.query(User).filter(User.username == username).first()
+    async def get_by_username(self, username: str):
+        result = await self.db.execute(select(User).where(User.username == username))
+        return result.scalar_one_or_none()

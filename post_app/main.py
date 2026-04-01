@@ -1,11 +1,30 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
 from api.router import common_router
-
-from core.handlers import register_exception_handlers
 from core.database import Base, engine
+from core.handlers import register_exception_handlers
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+	async with engine.begin() as conn:
+		await conn.run_sync(Base.metadata.create_all)
+	yield
+	await engine.dispose()
+
+
+app = FastAPI(lifespan=lifespan)
+
+app.add_middleware(
+	CORSMiddleware,
+	allow_origins=["*"],
+	allow_credentials=True,
+	allow_methods=["*"],
+	allow_headers=["*"],
+)
+
 app.include_router(common_router)
 register_exception_handlers(app)
-
-Base.metadata.create_all(bind=engine)
